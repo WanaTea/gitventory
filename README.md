@@ -187,7 +187,7 @@ cp config/open-targets.example.json config/open-targets.json
 - **「用外部应用打开」跨平台，默认命令按系统不同**：macOS 走 `open` + bundle id，Windows / Linux 走 PATH 上的命令。
   某目标在某平台没配命令、或应用没装、或命令不在 PATH 时，按钮会被禁用并给出**具体原因**（接口同样返回 501 + 原因），不会静默失败。
 - **自建 GitLab** 需要在 `GITVENTORY_SELF_HOSTED_HOSTS` 里声明自己的域名，否则会被归类为「其他」。
-- Windows 尚未实测；开发脚本（`scripts/dev.mjs`）与打开命令都已按跨平台实现，欢迎反馈。
+- Windows 已实测（含 CI 三平台 smoke）；Linux 尚未实测，欢迎反馈。
 
 ## 隐私与安全
 

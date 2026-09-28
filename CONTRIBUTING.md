@@ -8,7 +8,7 @@
 | --- | --- |
 | Node | **≥ 22.18**（服务端直接用 Node 原生类型剥离运行 `.ts`）。`.nvmrc` 固定了 `22.22.3`，`nvm use` 即可 |
 | git | 必须。扫描、状态采集、分支管理都调用你本机的 git |
-| 系统 | macOS（开发环境）、Linux、Windows 任一。**Windows 与 Linux 尚未实测**，欢迎反馈问题 |
+| 系统 | macOS（开发环境）、Windows、Linux 任一。**Linux 尚未实测**，欢迎反馈问题 |
 
 ## 起步
 
@@ -32,6 +32,7 @@ npm run dev
 | `npm run lint` / `npm run typecheck` | 代码检查（服务端 + 前端） |
 | `npm run build` | 构建前端到 `web/dist` |
 | `npm run smoke` | 冒烟自检：起一次真实服务 + 建临时仓库，验证扫描与采集链路 |
+| `npm run demo` | 生成界面截图用的演示环境（`gitventory-demo/`，6 个假仓库） |
 | `npm start` | 只起服务端；`web/dist` 存在时由同一端口托管前端 |
 
 ## 提交 PR 前
@@ -85,7 +86,16 @@ isSafeRef 原本是 ASCII 白名单，实测 354 个分支引用里有 91 条含
 ## 关于界面截图
 
 改动 UI 时请附截图 —— 但**只能用演示数据**。这个工具扫的是本机仓库，截图里出现真实仓库名/路径就等于把你的目录结构公开了。
-`docs/screenshots/` 下现有的三张图就是用临时目录里的假仓库渲染的。
+
+演示环境由一条命令生成，不要临时手搭：
+
+```bash
+npm run demo    # 在仓库根下生成 gitventory-demo/，6 个假仓库，覆盖各平台与状态标签
+```
+
+跑完把脚本输出的路径填进界面「扫描范围」。截图前确认两件事：**扫描范围显示的是 `gitventory-demo`**，以及列表里没有真实仓库（比如项目自己）混进来。
+
+素材按 `docs/screenshots/<用途>.png` 命名，现有三张：`repo-list`（仓库清单）、`git-modal`（分支管理）、`scan-scope`（扫描范围）。改了对应界面就一并更新。
 
 ## 语言
 

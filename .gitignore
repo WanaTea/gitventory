@@ -11,6 +11,9 @@ dist/
 # 本地扫描产物（含本机绝对路径，属于个人数据，不该进仓库）
 仓库列表/
 
+# 界面截图用的演示数据（由 `npm run demo` 生成，里面每个假仓库都有自己的 .git）
+gitventory-demo/
+
 # 个人「打开方式」配置（模板见 config/open-targets.example.json，含本机应用路径）
 config/open-targets.json
 
