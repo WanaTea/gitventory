@@ -90,10 +90,16 @@ isSafeRef 原本是 ASCII 白名单，实测 354 个分支引用里有 91 条含
 演示环境由一条命令生成，不要临时手搭：
 
 ```bash
-npm run demo    # 在仓库根下生成 gitventory-demo/，6 个假仓库，覆盖各平台与状态标签
+npm run demo -- --tmp    # 生成到系统临时目录，6 个假仓库，覆盖各平台与状态标签
+GITVENTORY_SCAN_ROOTS=/tmp/gitventory-demo npm start
 ```
 
-跑完把脚本输出的路径填进界面「扫描范围」。截图前确认两件事：**扫描范围显示的是 `gitventory-demo`**，以及列表里没有真实仓库（比如项目自己）混进来。
+**截图必须用 `--tmp` 这份。** 不带 `--tmp` 时它生成在仓库根，路径形如
+`/Users/<你的用户名>/Documents/...`，而画面上会印出扫描范围的绝对路径 —— 用户名和目录结构
+当场公开，正好踩中这条规矩本身要防的事。临时目录的路径不含用户名（macOS 走 `/private/tmp`）；
+Windows 的 `%TEMP%` 仍在 `C:\Users\<用户名>\AppData\` 下，**截图请改用中性盘符路径**。
+
+截之前确认两件事：**扫描范围是一条文里没有个人信息的路径**，以及列表里没有真实仓库（比如项目自己）混进来。
 
 素材按 `docs/screenshots/<用途>.png` 命名，现有三张：`repo-list`（仓库清单）、`git-modal`（分支管理）、`scan-scope`（扫描范围）。改了对应界面就一并更新。
 
