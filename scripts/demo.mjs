@@ -8,19 +8,35 @@
  * 出现真实路径、真实仓库名或公司 remote 地址，等于把目录结构公开了。
  * 这里把那份环境固化成一条可重复执行的命令。
  *
- * 产出：`<仓库根>/gitventory-demo/` 下 6 个假仓库，覆盖平台识别（GitHub / GitLab /
- * Gitee / 未接入）与全部状态标签（脏 / 未推送 / 久未动）。
+ * 用法：
+ *   npm run demo           生成到 <仓库根>/gitventory-demo（本地体验用，路径含你的用户名）
+ *   npm run demo -- --tmp  生成到系统临时目录（**截图必须用这份**）
  *
- * 用法：`npm run demo`，然后把界面的「扫描范围」填成 `<仓库根>/gitventory-demo`。
- * 该目录已在 .gitignore 里忽略 —— 里面每个假仓库都有自己的 .git，提交进去会变成嵌套仓库。
+ * 为什么截图不能用仓库根那份：画面上会印出扫描范围的绝对路径，而它在仓库根时形如
+ * `/Users/<你的用户名>/Documents/...` —— 真实用户名和目录结构当场公开。
+ * `--tmp` 那份走 `/tmp/gitventory-demo`，不含用户名。
+ *
+ * 该目录（仓库根那份）已在 .gitignore 里忽略 —— 每个假仓库都有自己的 .git，
+ * 提交进去会变成嵌套仓库。
  */
 import { execFileSync } from 'node:child_process';
 import { appendFileSync, mkdirSync, rmSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 const projectRoot = join(dirname(fileURLToPath(import.meta.url)), '..');
-const demoRoot = join(projectRoot, 'gitventory-demo');
+const useTmp = process.argv.includes('--tmp');
+/**
+ * 截图用的那份固定放 `/tmp`（短、中性，也正是旧截图里的路径）。
+ *
+ * 不用 `os.tmpdir()`：macOS 上它返回 `/var/folders/<随机串>/T`，又长又难念，
+ * 而且那串随机值每次生成都不同，截图之间对不上。
+ * Windows 没有 `/tmp`，退回 `%TEMP%` —— 它在 `C:\Users\<用户名>\AppData\` 下**仍含用户名**，
+ * 所以 Windows 上截图请改用中性盘符路径（如 `C:\gitventory-demo`）。
+ */
+const tmpDemoRoot = process.platform === 'win32' ? join(tmpdir(), 'gitventory-demo') : '/tmp/gitventory-demo';
+const demoRoot = useTmp ? tmpDemoRoot : join(projectRoot, 'gitventory-demo');
 
 /** 用假身份提交：演示数据不该把本机 git 配置里的真实姓名 / 邮箱带进来 */
 const IDENTITY = ['-c', 'user.name=Demo', '-c', 'user.email=demo@example.com'];
@@ -124,8 +140,7 @@ rmSync(demoRoot, { recursive: true, force: true });
 mkdirSync(demoRoot, { recursive: true });
 for (const spec of REPOS) createRepo(spec);
 
-const rel = demoRoot.slice(projectRoot.length + 1);
-console.log(`\n✓ 演示环境已生成：${rel}/`);
+console.log(`\n✓ 演示环境已生成：${demoRoot}`);
 console.log(`  ${REPOS.map((spec) => spec.name).join('、')}\n`);
 console.log('  界面上应看到：');
 console.log('    仓库总数 6 ｜ 已接入 3（design-tokens、mobile-app、acme-web）');
@@ -133,4 +148,11 @@ console.log('    未接入 3 ｜ acme-api（N2）、legacy-tools（N2）、docs-
 console.log('    脏仓库 2 ｜ acme-api 2 处、mobile-app 1 处');
 console.log('    未推送 2 ｜ acme-api、legacy-tools');
 console.log('    久未动 1 ｜ legacy-tools（提交时间取当前时间往前 120 天，恒大于 90 天阈值）\n');
-console.log(`  下一步：把「扫描范围」填成 ${demoRoot}\n`);
+if (useTmp) {
+  console.log(`  这是**截图用**的那份（路径不含用户名）。起服务时把扫描范围指到它：`);
+  console.log(`    GITVENTORY_SCAN_ROOTS=${demoRoot} npm start\n`);
+} else {
+  console.log('  这份在仓库根，路径含你的用户名 —— **不要用它截图**。截图请跑：');
+  console.log('    npm run demo -- --tmp\n');
+  console.log(`  本地体验时把「扫描范围」填成 ${demoRoot}\n`);
+}
