@@ -1,5 +1,5 @@
 {
-  "_doc": "复制为 config/open-targets.json 后修改。字段说明见 README「用外部应用打开」一节。defaults 见 server/src/services/open-targets.service.ts 的 DEFAULT_TARGETS。",
+  "_doc": "复制为 config/open-targets.json 后修改。字段说明见 README「用外部应用打开」一节。defaults 见 server/src/services/open-targets.service.ts 的 DEFAULT_TARGETS（内置只保留 finder / codebuddy / warp；要加 VS Code、Trae 等，写一个同 id 的条目即可，前端图标已备好）。",
   "replaceDefaults": false,
   "targets": [
     {
@@ -18,21 +18,6 @@
       "ignoreExitCode": true
     },
     {
-      "id": "vscode",
-      "label": "用 VSCode 打开",
-      "labels": {
-        "win32": "用 VS Code 打开"
-      },
-      "commands": {
-        "darwin": ["open", "-b", "com.microsoft.VSCode"],
-        "win32": ["code"],
-        "linux": ["code"]
-      },
-      "apps": {
-        "darwin": ["/Applications/Visual Studio Code.app", "~/Applications/Visual Studio Code.app"]
-      }
-    },
-    {
       "id": "codebuddy",
       "label": "用 CodeBuddy CN 打开",
       "commands": {
@@ -45,18 +30,6 @@
       }
     },
     {
-      "id": "trae",
-      "label": "用 Trae 打开",
-      "commands": {
-        "darwin": ["open", "-a", "%APP%"],
-        "win32": [],
-        "linux": []
-      },
-      "apps": {
-        "darwin": ["/Applications/Trae.app", "~/Applications/Trae.app"]
-      }
-    },
-    {
       "id": "warp",
       "label": "在 Warp 中打开",
       "commands": {
@@ -66,6 +39,21 @@
       },
       "apps": {
         "darwin": ["/Applications/Warp.app", "~/Applications/Warp.app"]
+      }
+    },
+    {
+      "id": "vscode",
+      "label": "用 VSCode 打开",
+      "labels": {
+        "win32": "用 VS Code 打开"
+      },
+      "commands": {
+        "darwin": ["open", "-b", "com.microsoft.VSCode"],
+        "win32": ["code"],
+        "linux": ["code"]
+      },
+      "apps": {
+        "darwin": ["/Applications/Visual Studio Code.app", "~/Applications/Visual Studio Code.app"]
       }
     },
     {

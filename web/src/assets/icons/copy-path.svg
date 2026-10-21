@@ -1,0 +1,22 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" width="64" height="64" role="img">
+  <!--
+    「复制路径」图标：沿用 Finder 图标的视觉骨架（蓝色圆角方块 + 白色主体），
+    主体换成两张错位的纸，一眼读出「复制」；16px 下不追求细节，只保留轮廓与层次。
+  -->
+  <defs>
+    <linearGradient id="cp-bg" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#5FB2FB" />
+      <stop offset="1" stop-color="#0A6CD8" />
+    </linearGradient>
+    <linearGradient id="cp-sheen" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#FFFFFF" stop-opacity="0.3" />
+      <stop offset="0.6" stop-color="#FFFFFF" stop-opacity="0" />
+    </linearGradient>
+  </defs>
+  <rect x="2" y="2" width="60" height="60" rx="14" fill="url(#cp-bg)" />
+  <rect x="2" y="2" width="60" height="60" rx="14" fill="url(#cp-sheen)" />
+  <!-- 后面那张纸：降透明度区分前后，而不是加描边（描边在 16px 会糊成灰边） -->
+  <rect x="15" y="13" width="25" height="31" rx="5.5" fill="#FFFFFF" fill-opacity="0.55" />
+  <!-- 前面那张纸 -->
+  <rect x="24" y="20" width="25" height="31" rx="5.5" fill="#FFFFFF" />
+</svg>
