@@ -50,9 +50,13 @@ function appCandidates(name: string): string[] {
 /**
  * 内置默认值。
  *
+ * 默认只留**最常点的三个**：文件管理器（看文件）、编辑器、终端。
+ * 每多一个默认项，操作列就多一个图标，而大多数机器上只有一个编辑器真正在用 ——
+ * 想加 VS Code / Trae / JetBrains 的，用 config/open-targets.json 按 id 追加即可（图标已备好）。
+ *
  * macOS 沿用「bundle id + open」而不是 CLI：本机实测 code CLI 不在 PATH，
  * 用 bundle id 还能免疫 App 改名与换目录。
- * Windows / Linux 走 PATH 上的命令；CodeBuddy / Trae / Warp 的 Windows 命令名
+ * Windows / Linux 走 PATH 上的命令；CodeBuddy / Warp 的 Windows 命令名
  * 未经实测，**故意留空**——宁可显示「当前系统未配置命令」让使用者填一行配置，
  * 也不要写一个猜的命令名，让用户点了之后看到一个莫名其妙的失败。
  */
@@ -67,23 +71,10 @@ const DEFAULT_TARGETS: readonly OpenTargetDef[] = [
     ignoreExitCode: true,
   },
   {
-    id: 'vscode',
-    label: '用 VSCode 打开',
-    labels: { win32: '用 VS Code 打开' },
-    commands: { darwin: ['open', '-b', 'com.microsoft.VSCode'], win32: ['code'], linux: ['code'] },
-    apps: { darwin: appCandidates('Visual Studio Code.app') },
-  },
-  {
     id: 'codebuddy',
     label: '用 CodeBuddy CN 打开',
     commands: { darwin: ['open', '-b', 'com.tencent.codebuddycn'] },
     apps: { darwin: appCandidates('CodeBuddy CN.app') },
-  },
-  {
-    id: 'trae',
-    label: '用 Trae 打开',
-    commands: { darwin: ['open', '-a', APP_PLACEHOLDER] },
-    apps: { darwin: appCandidates('Trae.app') },
   },
   {
     id: 'warp',

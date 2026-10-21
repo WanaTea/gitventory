@@ -98,7 +98,8 @@ export const REPO_COLUMNS: RepoColumnDef[] = [
   {
     key: 'actions',
     label: '操作',
-    width: 150,
+    // Git + Finder + 复制路径 + CodeBuddy + Warp 五个 26px 图标按钮，150px 会挤到换行
+    width: 190,
     fixed: 'right',
     locked: true,
     align: 'center',

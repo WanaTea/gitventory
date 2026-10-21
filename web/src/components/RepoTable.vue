@@ -2,6 +2,7 @@
 import type { Repo } from '@shared/repo'
 import PlatformTag from './PlatformTag.vue'
 import OpenWithActions from './OpenWithActions.vue'
+import gitIcon from '../assets/icons/git.svg'
 import { useRepoColumns } from '../composables/useRepoColumns'
 import { formatDateTime } from '../utils/format'
 
@@ -187,38 +188,16 @@ function hasAnyStatus(repo: Repo): boolean {
             <span class="app-btn-wrap">
               <el-button
                 link
-                class="icon-btn git-entry"
+                class="icon-btn"
                 aria-label="Git 分支管理"
                 @click="emit('openGit', row)"
               >
-                <svg
+                <!-- 与「复制路径」同源：assets/icons/git.svg（64 视框的蓝色圆角方块） -->
+                <img
+                  :src="gitIcon"
                   class="app-icon"
-                  viewBox="0 0 16 16"
-                  fill="none"
-                  stroke="currentColor"
-                  stroke-width="1.5"
-                  stroke-linecap="round"
-                  stroke-linejoin="round"
-                  aria-hidden="true"
+                  alt=""
                 >
-                  <circle
-                    cx="4.6"
-                    cy="3.4"
-                    r="1.7"
-                  />
-                  <circle
-                    cx="4.6"
-                    cy="12.6"
-                    r="1.7"
-                  />
-                  <circle
-                    cx="11.4"
-                    cy="6.4"
-                    r="1.7"
-                  />
-                  <path d="M4.6 5.1v5.8" />
-                  <path d="M11.4 8.1c0 2.1-1.7 3.1-3.5 3.1H6.4" />
-                </svg>
               </el-button>
             </span>
           </el-tooltip>
@@ -284,9 +263,4 @@ function hasAnyStatus(repo: Repo): boolean {
 }
 
 /* tooltip 包裹层 / 图标尺寸 / 图标按钮热区规格已提为全局类（theme.css），此处不再重复 */
-
-/* Git 入口是行内主操作（近黑），其余图标是「用别的应用打开」的次操作 */
-.repo-table :deep(.el-button.git-entry) {
-  color: var(--dsw-label-primary);
-}
 </style>

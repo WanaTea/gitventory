@@ -105,6 +105,9 @@ cp .env.example .env
 仓库行与分支弹窗里的「用 XX 打开」按钮不是写死的应用列表：**内置一套常见应用、按当前系统解析命令**，
 你也可以用一份配置文件接管（比如换成 JetBrains、Sublime、Windows Terminal）。
 
+同一组里还有 **复制路径**：它不启动任何应用，只把仓库绝对路径写进剪贴板（纯前端动作，服务端不参与），
+位置固定跟在 Finder 之后 —— 两者回答的都是「这个仓库在本机哪儿」。
+
 ```bash
 cp config/open-targets.example.json config/open-targets.json
 ```
@@ -130,12 +133,13 @@ cp config/open-targets.example.json config/open-targets.json
 | 目标 | macOS | Windows | Linux |
 | --- | --- | --- | --- |
 | 文件管理器 | `open` | `explorer` | `xdg-open` |
-| VS Code | `open -b com.microsoft.VSCode` | `code` | `code` |
 | CodeBuddy CN | `open -b com.tencent.codebuddycn` | 未配置 | 未配置 |
-| Trae | `open -a Trae` | 未配置 | 未配置 |
 | Warp | `open -b dev.warp.Warp-Stable` | 未配置 | 未配置 |
 
-> CodeBuddy / Trae / Warp 的 Windows 命令名**没有实测过，所以故意留空**：按钮会显示「当前系统（win32）未配置该打开方式」，
+> 默认只留这三个：每多一项，操作列就多一个图标，而多数机器只有一个编辑器真正在用。
+> VS Code、Trae 等用配置文件按 `id` 追加即可（前端图标已备好，未知 id 也有通用图标兜底）。
+>
+> CodeBuddy / Warp 的 Windows 命令名**没有实测过，所以故意留空**：按钮会显示「当前系统（win32）未配置该打开方式」，
 > 而不是写一个猜的命令名，让人点了之后莫名失败。填法参考模板里的 `idea` 条目（JetBrains 用 `idea64.exe`）。
 
 ### 让 AI 帮你配置「用外部应用打开」

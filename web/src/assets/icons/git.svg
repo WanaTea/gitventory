@@ -1,0 +1,38 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" width="64" height="64" role="img">
+  <!--
+    「Git 分支管理」图标：与 copy-path.svg 同一套视觉骨架（蓝色圆角方块 + 白色主体），
+    主体是 git 的分支图（一条主干 + 一个分叉节点）；16px 下靠粗笔画保形，不加细节。
+  -->
+  <defs>
+    <linearGradient id="git-bg" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#5FB2FB" />
+      <stop offset="1" stop-color="#0A6CD8" />
+    </linearGradient>
+    <linearGradient id="git-sheen" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#FFFFFF" stop-opacity="0.3" />
+      <stop offset="0.6" stop-color="#FFFFFF" stop-opacity="0" />
+    </linearGradient>
+  </defs>
+  <rect x="2" y="2" width="60" height="60" rx="14" fill="url(#git-bg)" />
+  <rect x="2" y="2" width="60" height="60" rx="14" fill="url(#git-sheen)" />
+  <!-- 主干：上节点 → 下节点 -->
+  <path
+    d="M22 24v16"
+    stroke="#FFFFFF"
+    stroke-width="7"
+    stroke-linecap="round"
+  />
+  <!-- 分叉：从主干中点向右上方拐出去 -->
+  <path
+    d="M22 33h12a7 7 0 0 0 7-7v-2"
+    stroke="#FFFFFF"
+    stroke-width="7"
+    stroke-linecap="round"
+    stroke-linejoin="round"
+    fill="none"
+  />
+  <!-- 三个节点：上与下在主干，右上在分叉末端 -->
+  <circle cx="22" cy="18" r="7" fill="#FFFFFF" />
+  <circle cx="22" cy="46" r="7" fill="#FFFFFF" />
+  <circle cx="41" cy="18" r="7" fill="#FFFFFF" />
+</svg>
