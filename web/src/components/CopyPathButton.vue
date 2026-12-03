@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { ElMessage } from 'element-plus'
 import copyPathIcon from '../assets/icons/copy-path.svg'
+import { copyText } from '../utils/clipboard'
 
 /**
  * 「复制仓库路径」按钮。
@@ -15,10 +16,8 @@ import copyPathIcon from '../assets/icons/copy-path.svg'
 const props = defineProps<{ path: string }>()
 
 async function copyPath(): Promise<void> {
-  try {
-    await navigator.clipboard.writeText(props.path)
-  } catch {
-    // 剪贴板 API 在非安全上下文（非 localhost 的 http）会被拒，此时只能提示手动复制
+  const ok = await copyText(props.path)
+  if (!ok) {
     ElMessage.error('复制失败，请手动复制路径')
     return
   }
