@@ -13,7 +13,7 @@
 import { execFileSync, spawn } from 'node:child_process';
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
-import { basename, join } from 'node:path';
+import { basename, isAbsolute, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 const PORT = Number(process.env.SMOKE_PORT ?? 8790);
@@ -147,9 +147,11 @@ try {
     typeof relPath === 'string' && relPath !== '',
     relPath || '空值',
   );
+  // 在家目录下应是 `~/...`，不在则是原样绝对路径。绝对路径的判定必须跨平台：
+  // 写死 `startsWith('/')` 会把 Windows 的 `C:\Users\...` 误判为失败 —— 那正是 CI 上踩过的坑。
   check(
     'relPath 形如 ~/... 或原样绝对路径（不在家目录下时）',
-    relPath.startsWith('~') || relPath.startsWith('/'),
+    relPath.startsWith('~') || isAbsolute(relPath),
     relPath,
   );
 
