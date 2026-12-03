@@ -2,6 +2,7 @@ import { existsSync, mkdirSync } from 'node:fs';
 import { homedir } from 'node:os';
 import { join } from 'node:path';
 import { expandHome } from '../utils/path.ts';
+import { DEFAULT_PORT } from '../shared/port.ts';
 
 /**
  * 默认扫描根的候选目录（只看一级，且**存在才纳入**）。
@@ -62,7 +63,7 @@ function resolveSelfHostedHosts(): string[] {
 
 function resolvePort(): number {
   const parsed = Number.parseInt(process.env.PORT ?? '', 10);
-  return Number.isFinite(parsed) ? parsed : 8787;
+  return Number.isFinite(parsed) ? parsed : DEFAULT_PORT;
 }
 
 // 长期未动阈值（02 §6.1 / 01 §8：建议 90 天，可配）
