@@ -3,6 +3,7 @@ import type { OpenTargetInfo, Repo } from '@shared/repo'
 import type {
   GitBatchData,
   GitBranchesData,
+  GitCommitFilesData,
   GitCommitsData,
   GitOpData,
   GitStatusData,
@@ -10,7 +11,17 @@ import type {
 import type { ApiResponse } from '@shared/api'
 
 // 分支弹窗相关的类型直接复用服务端契约，避免两处声明漂移
-export type { GitBatchData, GitBranchesData, GitCommit, GitCommitsData, GitOpData, GitStatusData } from '@shared/git'
+export type {
+  GitBatchData,
+  GitBranchesData,
+  GitCommit,
+  GitCommitFile,
+  GitCommitFilesData,
+  GitCommitsData,
+  GitOpData,
+  GitStatusData,
+  GitSyncDeleteResult,
+} from '@shared/git'
 
 export interface RepoSummary {
   total: number
@@ -190,6 +201,13 @@ export async function getGitCommits(
   }) as Promise<GitCommitsData>
 }
 
+/** 单条提交的文件变更：提交历史不可变，调用方可按 hash 缓存结果 */
+export async function getGitCommitFiles(localId: string, hash: string): Promise<GitCommitFilesData> {
+  return http.get(
+    repoUrl(localId, `/commits/${encodeURIComponent(hash)}/files`),
+  ) as Promise<GitCommitFilesData>
+}
+
 export async function checkoutGitBranch(localId: string, branch: string): Promise<GitOpData> {
   return http.post(repoUrl(localId, '/checkout'), { branch }) as Promise<GitOpData>
 }
@@ -223,4 +241,17 @@ export async function deleteGitRemoteBranches(
   remoteRefs: string[],
 ): Promise<GitBatchData> {
   return http.post(repoUrl(localId, '/remote-branches/delete'), { remoteRefs }) as Promise<GitBatchData>
+}
+
+/**
+ * 同步删除：远端同名分支 + 本地分支一起删。
+ * 要走网络（ls-remote / push --delete），与 fetch/pull/push 同级放宽超时。
+ */
+export async function deleteGitBranchesSync(
+  localId: string,
+  branches: string[],
+): Promise<GitBatchData> {
+  return http.post(repoUrl(localId, '/branches/delete-sync'), { branches }, {
+    timeout: GIT_NETWORK_TIMEOUT,
+  }) as Promise<GitBatchData>
 }

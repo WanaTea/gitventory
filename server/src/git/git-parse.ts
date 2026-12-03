@@ -1,4 +1,4 @@
-import type { GitBranchRef, GitChange, GitCommit } from '../shared/git.ts';
+import type { GitBranchRef, GitChange, GitCommit, GitCommitFile } from '../shared/git.ts';
 
 /**
  * git 输出解析与入参校验：纯函数，无 IO（与 09 §5「采集与计算分离」同口径）。
@@ -68,6 +68,18 @@ export function isSafeRef(value: string): boolean {
   return true;
 }
 
+/**
+ * 提交 hash 校验：只允许十六进制（短 hash 4~40 位）。
+ *
+ * 这条校验比 isSafeRef 更严，理由有两条：
+ * 1. hash 会直接作为 `git diff-tree <hash>` 的**位置参数**，`-x` 开头会被当成选项（同 isSafeRef 的顾虑）；
+ * 2. 它本来就只能是 hex —— 放宽到任意 ref 名会让「提交下钻」变成「任意 ref 下钻」，
+ *    接口语义会悄悄扩大，前端传错参数时也更难定位。
+ */
+export function isSafeCommitHash(value: string): boolean {
+  return /^[0-9a-f]{4,40}$/i.test(value);
+}
+
 /** 仓库内相对路径校验（撤销改动用）：必须是仓库内相对路径，且不含回退段 */
 export function isSafeRepoRelativePath(value: string): boolean {
   if (value === '' || value.length > 1024) return false;
@@ -91,14 +103,15 @@ export function remoteLocalName(remoteRef: string): string {
 
 // ---- 解析 ----
 
-/** for-each-ref refs/heads 输出 → 本地分支列表 */
+/** for-each-ref refs/heads 输出 → 本地分支列表（第三列为追踪远端，无追踪时为空串） */
 export function parseBranchList(stdout: string): GitBranchRef[] {
   const refs: GitBranchRef[] = [];
   for (const line of stdout.split('\n')) {
     if (line.trim() === '') continue;
-    const [name, updatedAt] = line.split(FS);
+    // 按分隔符切开后逐列取值：缺列（旧格式 / 远程列表）时给空串，不用解构默认值之外的兜底
+    const [name, updatedAt, upstream] = line.split(FS);
     if (name === undefined || name === '' || /\/HEAD$/.test(name)) continue;
-    refs.push({ name, updatedAt: updatedAt ?? '' });
+    refs.push({ name, updatedAt: updatedAt ?? '', upstream: upstream ?? '' });
   }
   return refs;
 }
@@ -118,6 +131,9 @@ export function parseRemoteBranchList(stdout: string): GitBranchRef[] {
 /**
  * git log 输出 → 提交页。
  * 服务端多取 1 条用于判断 hasMore，这里把多余那条裁掉。
+ *
+ * 列序：hash \x1f time \x1f author \x1f subject。subject 排在最后且**允许含分隔符**，
+ * 故只切前三刀，剩余全部（含 `\x1f`）都归 subject。
  */
 export function parseCommitPage(stdout: string, limit: number): { commits: GitCommit[]; hasMore: boolean } {
   const commits: GitCommit[] = [];
@@ -127,15 +143,45 @@ export function parseCommitPage(stdout: string, limit: number): { commits: GitCo
     if (first === -1) continue;
     const second = line.indexOf(FS, first + 1);
     if (second === -1) continue;
+    const third = line.indexOf(FS, second + 1);
+    if (third === -1) continue;
     commits.push({
-      time: line.slice(0, first),
-      author: line.slice(first + 1, second),
-      // subject 允许含分隔符，取剩余全部
-      subject: line.slice(second + 1),
+      hash: line.slice(0, first),
+      time: line.slice(first + 1, second),
+      author: line.slice(second + 1, third),
+      subject: line.slice(third + 1),
     });
   }
   const hasMore = commits.length > limit;
   return { commits: hasMore ? commits.slice(0, limit) : commits, hasMore };
+}
+
+/**
+ * `git diff-tree --name-status -z` → 文件变更列表。
+ *
+ * `-z` 下每条记录是「状态」与「路径」两个 NUL 字段。未开 rename 检测时，
+ * 重命名会呈现为 D 旧路径 + A 新路径两条（与参考实现一致）。
+ *
+ * merge 提交配合 `-m --first-parent` 会重复输出同一批文件（每个父提交一组），
+ * 故按「状态+路径」去重 —— 否则展开一个 merge 提交会看到整列表翻倍。
+ */
+export function parseNameStatusZ(stdout: string): GitCommitFile[] {
+  const parts = stdout.split('\0');
+  const files: GitCommitFile[] = [];
+  const seen = new Set<string>();
+  for (let i = 0; i < parts.length; i += 1) {
+    const status = parts[i] ?? '';
+    if (status === '') continue;
+    const file = parts[i + 1];
+    i += 1; // 状态与路径成对消费
+    if (file === undefined || file === '') continue;
+    const key = `${status}\u0000${file}`;
+    if (seen.has(key)) continue;
+    seen.add(key);
+    // 状态可能是 R100/C75 这类带相似度后缀的形态，只取首字母
+    files.push({ status: status.charAt(0), file });
+  }
+  return files;
 }
 
 /**

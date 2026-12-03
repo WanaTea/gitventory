@@ -51,15 +51,26 @@ export function gitCurrentBranch(cwd: string): Promise<GitRunResult> {
   return execGitResult(['branch', '--show-current'], { cwd, timeoutMs: config.gitTimeoutMs });
 }
 
-/** 本地分支 + 最后提交时间，按提交时间倒序 */
+/**
+ * 本地分支 + 最后提交时间 + 追踪远端，按提交时间倒序。
+ *
+ * 多取一列 `%(upstream:short)`：它读的是**分支的追踪配置**，而不是远端现存引用，
+ * 所以远端分支已被别人删掉时仍能取到值 —— 「同步删除」正是靠这一点才知道该去删哪个远端分支。
+ * （改用 `rev-parse @{upstream}` 会在远端 ref 消失后报 unknown revision，不可靠。）
+ */
 export function gitLocalBranches(cwd: string): Promise<GitRunResult> {
   return execGitResult(
-    ['for-each-ref', '--sort=-committerdate', branchFormat(), 'refs/heads'],
+    [
+      'for-each-ref',
+      '--sort=-committerdate',
+      `--format=%(refname:short)${FS_CHAR}%(committerdate:iso8601-strict)${FS_CHAR}%(upstream:short)`,
+      'refs/heads',
+    ],
     { cwd, timeoutMs: config.gitTimeoutMs },
   );
 }
 
-/** 远程分支 + 最后提交时间，按提交时间倒序 */
+/** 远程分支 + 最后提交时间，按提交时间倒序（远程分支没有 upstream 概念，固定给空串） */
 export function gitRemoteBranches(cwd: string): Promise<GitRunResult> {
   return execGitResult(
     ['for-each-ref', '--sort=-committerdate', branchFormat(), 'refs/remotes'],
@@ -73,12 +84,51 @@ function branchFormat(): string {
 }
 
 /**
+ * 远端是否真的存在某个分支（`git ls-remote --heads <remote> <name>`），输出为空即不存在。
+ *
+ * 为什么不用 `push --delete` 的报错来判定：那要等真正执行才知道，
+ * 而且「远端本就没有」和「没权限 / 网络不通」会混成同一个失败，无法区分该跳过还是该报错。
+ */
+export function gitLsRemoteHeads(cwd: string, remote: string, name: string): Promise<GitRunResult> {
+  return execGitResult(['ls-remote', '--heads', remote, name], {
+    cwd,
+    timeoutMs: config.gitTimeoutMs,
+  });
+}
+
+/**
  * 分页读某 ref 的提交；多取 1 条用于判断 hasMore，
  * 避免为了「还有没有下一页」再跑一次 rev-list 计数。
+ *
+ * hash 放最前（%h 短 hash）：它是「展开提交看文件变更」与「复制提交编号」的唯一句柄。
+ * 列序必须是 hash / 时间 / 作者 / subject —— subject 允许含分隔符，所以它必须排最后。
  */
 export function gitBranchLog(cwd: string, ref: string, skip: number, limit: number): Promise<GitRunResult> {
   return execGitResult(
-    ['log', `--skip=${skip}`, '-n', String(limit + 1), `--format=%cI${FS_PRETTY}%an${FS_PRETTY}%s`, ref],
+    [
+      'log',
+      `--skip=${skip}`,
+      '-n',
+      String(limit + 1),
+      `--format=%h${FS_PRETTY}%cI${FS_PRETTY}%an${FS_PRETTY}%s`,
+      ref,
+    ],
+    { cwd, timeoutMs: config.gitTimeoutMs },
+  );
+}
+
+/**
+ * 单条提交改动了哪些文件（展开提交行时按需调用）。
+ *
+ * - `--name-status -z`：状态与路径以 NUL 分隔，中文与空格文件名不会被 git 加引号；
+ * - `--root`：初始提交（没有父提交）也能给出文件列表，否则首条提交永远是空的；
+ * - `-m --first-parent`：merge 提交只取主线一侧的变更，不展开被合并分支的文件。
+ *
+ * 注意 merge 提交会因此**多出若干重复分组**，解析层按文件去重。
+ */
+export function gitCommitFiles(cwd: string, hash: string): Promise<GitRunResult> {
+  return execGitResult(
+    ['diff-tree', '--no-commit-id', '--name-status', '-r', '--root', '-m', '--first-parent', '-z', hash],
     { cwd, timeoutMs: config.gitTimeoutMs },
   );
 }
@@ -143,9 +193,17 @@ export function gitPushSetUpstream(cwd: string, branch: string): Promise<GitRunR
   return execGitResult(['push', '-u', 'origin', branch], { cwd, timeoutMs: config.gitWriteTimeoutMs });
 }
 
-/** 删除本地分支：-d 只删已合并分支，未合并会失败（不做 -D 强删） */
+/**
+ * 删除本地分支：用 -D 强制删除，不做「是否已合并」检查。
+ *
+ * 为什么不是 -d：用户的意图是「清掉这个分支」而不是「试试看能不能删」，
+ * 而 -d 会把未合并的分支挡在门外（报 `not fully merged`），用户只能去终端手工删。
+ * 代价是未合并的提交会从分支引用上丢失 —— 但 reflog 默认保留 30 天，
+ * `git branch <name> <hash>` 可以找回，所以不是不可逆的。
+ * 界面上必须在确认框里把这件事讲清楚，否则就是静默破坏。
+ */
 export function gitDeleteBranch(cwd: string, branch: string): Promise<GitRunResult> {
-  return execGitResult(['branch', '-d', branch], { cwd, timeoutMs: config.gitWriteTimeoutMs });
+  return execGitResult(['branch', '-D', branch], { cwd, timeoutMs: config.gitWriteTimeoutMs });
 }
 
 /** 删除远程分支：git push <remote> --delete <name> */
