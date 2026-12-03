@@ -91,8 +91,22 @@ export const REPO_COLUMNS: RepoColumnDef[] = [
     label: '最后提交',
     width: 150,
     sortable: true,
-    // lastCommitAt 为 ISO 字符串，字符串比较等价于时间比较
-    sortBy: (row) => row.status?.lastCommitAt ?? '',
+    /**
+     * 返回**时间戳**而不是 ISO 字符串。
+     *
+     * 不能直接比字符串：`lastCommitAt` 由 `%(committerdate:iso8601-strict)` 原样带出提交者的时区，
+     * 同一个仓库可能给 `2026-12-02T11:55:44+08:00`，另一个给 `2026-08-04T03:55:44Z`（同事在 UTC 提交）。
+     * 字符串比较会按字面逐字符比，`+08:00` 与 `Z` 混在一起时顺序就是错的
+     * —— 实测 `2026-12-02T03:00:00Z`（更晚）被判成排在 `2026-12-02T10:00:00+08:00` 之后。
+     * 转成时间戳后比较的是真实时刻，与显示用的本地时间也一致。
+     */
+    sortBy: (row) => {
+      const at = row.status?.lastCommitAt
+      if (at === undefined || at === null || at === '') return 0
+      const ts = Date.parse(at)
+      // 不可解析的一律当最小值，与后端 compareTime 的口径保持一致
+      return Number.isFinite(ts) ? ts : 0
+    },
     defaultVisible: true,
   },
   {

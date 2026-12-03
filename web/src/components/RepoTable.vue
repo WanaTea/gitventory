@@ -4,7 +4,7 @@ import PlatformTag from './PlatformTag.vue'
 import OpenWithActions from './OpenWithActions.vue'
 import gitIcon from '../assets/icons/git.svg'
 import { useRepoColumns } from '../composables/useRepoColumns'
-import { formatDateTime } from '../utils/format'
+import { formatDateTime, formatExact } from '../utils/format'
 
 defineProps<{
   repos: Repo[]
@@ -211,7 +211,14 @@ function hasAnyStatus(repo: Repo): boolean {
           {{ row.status?.currentBranch || '—' }}
         </template>
         <template v-else-if="col.key === 'lastCommit'">
-          {{ formatDateTime(row.status?.lastCommitAt ?? '') }}
+          <!--
+            悬浮显示精确到秒：本列排版到分钟，同一分钟内的两个仓库看起来完全一样，
+            但排序会按秒区分 —— 不给精确值的话，点排序后顺序变了会让人以为排错了。
+          -->
+          <span
+            class="tnum"
+            :title="formatExact(row.status?.lastCommitAt)"
+          >{{ formatDateTime(row.status?.lastCommitAt ?? '') }}</span>
         </template>
         <template v-else-if="col.key === 'path'">
           {{ row.path }}
