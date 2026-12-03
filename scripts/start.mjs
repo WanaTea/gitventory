@@ -14,6 +14,7 @@ import net from 'node:net';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { createRequire } from 'node:module';
+import { DEFAULT_PORT } from '../server/src/shared/port.ts';
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 process.chdir(root);
@@ -22,7 +23,7 @@ const npm = process.platform === 'win32' ? 'npm.cmd' : 'npm';
 const require = createRequire(import.meta.url);
 const pkg = require('../package.json');
 
-const PORT = Number(process.env.PORT) || 8787;
+const PORT = Number(process.env.PORT) || DEFAULT_PORT;
 const URL = `http://127.0.0.1:${PORT}`;
 
 /** 日志前缀与服务端保持一致，方便在终端里一起看 */

@@ -4,7 +4,7 @@
  *
  * 为什么不用 `npm run dev -w server & npm run dev -w web & wait`：
  * 那是 POSIX shell 语法，Windows 的 cmd / PowerShell 直接不通；
- * 而且 `&` 拉起的 npm 子进程在被中断后容易残留，把 8787 / 5173 端口占住 ——
+ * 而且 `&` 拉起的 npm 子进程在被中断后容易残留，把 22222 / 5173 端口占住 ——
  * 下次启动会看到「端口被占用」或「后端是旧的」，很难查。
  *
  * 只依赖 Node 自身的 child_process，不引入额外依赖。
