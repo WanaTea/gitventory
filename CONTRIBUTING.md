@@ -19,7 +19,7 @@ npm install
 npm run dev
 ```
 
-前端在 http://localhost:5173（带热更新，`/api` 代理到 8787），服务端在 8787。
+前端在 http://localhost:5173（带热更新，`/api` 代理到 22222），服务端在 22222。
 
 只是想跑起来看看，用 `npm run launch` 更省事（它会把装依赖、构建、起服务一次做完）。
 
