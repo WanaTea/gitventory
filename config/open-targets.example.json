@@ -42,6 +42,18 @@
       }
     },
     {
+      "id": "winc",
+      "label": "用 Winc 打开",
+      "commands": {
+        "darwin": ["open", "-a", "%APP%"],
+        "win32": [],
+        "linux": []
+      },
+      "apps": {
+        "darwin": ["/Applications/winc.app", "~/Applications/winc.app"]
+      }
+    },
+    {
       "id": "vscode",
       "label": "用 VSCode 打开",
       "labels": {
