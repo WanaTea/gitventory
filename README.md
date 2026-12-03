@@ -20,7 +20,7 @@
 
 ![仓库清单](docs/screenshots/repo-list.png)
 
-**Git 分支管理**（双击任意行，或点操作列的 Git 图标）：分支切换 / 推送 / 删除、提交记录、当前分支的改动与撤销集中在一个弹窗里。
+**Git 分支管理**（双击任意行，或点操作列的 Git 图标）：分支切换 / 推送 / 删除、提交记录（可展开看单条提交改了哪些文件）、复制分支名与提交编号、当前分支的改动与撤销，集中在一个弹窗里。删除分支时可选择只删本地，或连同远端同名分支一起删（同步删除）。
 
 ![Git 分支管理](docs/screenshots/git-modal.png)
 
@@ -39,14 +39,14 @@ npm run launch
 ```
 
 `npm run launch` 会把剩下的事一次做完：检查 Node / git 版本 → 装依赖 → 构建前端 → 起服务 → 打开浏览器。
-做过的步骤会跳过，以后再用同一条命令即可（默认地址 http://127.0.0.1:8787）。
+做过的步骤会跳过，以后再用同一条命令即可（默认地址 http://127.0.0.1:22222）。
 
 端口被占用时它会直接告诉你，换一个即可：`PORT=8899 npm run launch`。
 
 要改代码的话用开发模式，前后端分离 + 热更新：
 
 ```bash
-npm run dev   # 前端 http://localhost:5173 ，/api 代理到 8787
+npm run dev   # 前端 http://localhost:5173 ，/api 代理到 22222
 ```
 
 > **为什么 Node 要求 ≥ 22.18**：服务端直接用 `node src/index.ts` 跑 TypeScript，
@@ -79,14 +79,14 @@ cp .env.example .env
 | 命令 | 作用 |
 | --- | --- |
 | `npm run launch` | **一键启动**：检查环境 → 装依赖 → 构建 → 起服务 → 开浏览器 |
-| `npm run dev` | 同时启动服务端（8787）与前端（5173，带热更新与 `/api` 代理） |
+| `npm run dev` | 同时启动服务端（22222）与前端（5173，带热更新与 `/api` 代理） |
 | `npm run build` | 构建前端到 `web/dist` |
 | `npm start` | 只启动服务端；`web/dist` 存在时由同一端口托管前端 |
 | `npm run lint` | 服务端 + 前端 lint |
 | `npm run typecheck` | 服务端 + 前端类型检查 |
 | `npm run smoke` | 起一次真实服务做冒烟自检（建临时仓库 → 扫目录 → 采集 git → 校验接口） |
 
-生产形态：`npm run build && npm start`，然后打开 http://127.0.0.1:8787 。
+生产形态：`npm run build && npm start`，然后打开 http://127.0.0.1:22222 。
 
 ## 配置
 
@@ -96,7 +96,7 @@ cp .env.example .env
 | --- | --- | --- |
 | `GITVENTORY_SCAN_ROOTS` | 自动探测 | 扫描根，逗号分隔，支持 `~` |
 | `GITVENTORY_SELF_HOSTED_HOSTS` | 空 | 自建 Git 实例的 host 前缀，逗号分隔；命中即归类为 GitLab |
-| `PORT` | `8787` | 服务端口；改了它需同步 `web/vite.config.ts` 里的代理目标 |
+| `PORT` | `22222` | 服务端口；开发模式的 `/api` 代理会自动跟随它，无需手改 |
 | `GITVENTORY_STALE_DAYS` | `90` | 「久未动」阈值天数 |
 | `GITVENTORY_DATA_DIR` | `~/.gitventory` | 数据目录 |
 
@@ -160,7 +160,7 @@ cp config/open-targets.example.json config/open-targets.json
 3. 复制 config/open-targets.example.json 为 config/open-targets.json，只为真实存在的应用写条目：
    commands 优先写 PATH 上的命令名，PATH 上没有就写绝对路径（本项目支持绝对路径直判可用）。
 4. Windows 路径在 JSON 里的反斜杠要转义成 \\。
-5. 起服务验证：npm start，然后看 http://127.0.0.1:8787/api/health 里 openTargets 各项的
+5. 起服务验证：npm start，然后看 http://127.0.0.1:22222/api/health 里 openTargets 各项的
    available 与 reason —— available: false 的就是还缺配置或没装，reason 会说清原因。
 6. 不确定的路径不要编造，单独列一节「待实测」告诉我。
 7. 最后给我一份「保留了什么 / 丢了什么 / 待实测什么」的清单。
@@ -178,6 +178,7 @@ cp config/open-targets.example.json config/open-targets.json
 | Android Studio | `/Applications/Android Studio.app` | `%LOCALAPPDATA%\Programs\Android Studio\bin\studio64.exe` |
 | 终端 | `/Applications/iTerm.app`、`/Applications/Warp.app` | `wt`（Store 版在 `%LOCALAPPDATA%\Microsoft\WindowsApps\wt.exe`） |
 | 终端（Windows 专属） | — | PowerShell 7：`%ProgramFiles%\PowerShell\7\pwsh.exe`、Git Bash：`%ProgramFiles%\Git\git-bash.exe` |
+| 编辑器 | Winc：`/Applications/winc.app`（bundle id `com.deeix.winc`） | — |
 
 两点提醒：
 
@@ -216,7 +217,7 @@ docs/     截图等文档资源
 
 ## 第三方资源与商标
 
-`web/src/assets/icons/` 下的应用图标（Finder、Visual Studio Code、CodeBuddy、Trae、Warp、活动监视器）
+`web/src/assets/icons/` 下的应用图标（Finder、Visual Studio Code、CodeBuddy、Trae、Warp、Winc、活动监视器）
 取自各产品的官方标识，仅用于「用哪个应用打开」的按钮。**它们的版权与商标归各自所有者**，
 不在本项目的 MIT 许可范围内。如果不希望随仓库分发这些图片，可以删除对应文件并同步调整
 `server/src/services/open-targets.service.ts` 里的目标定义。
