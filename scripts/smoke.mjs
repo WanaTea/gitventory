@@ -55,6 +55,15 @@ async function getJson(path) {
   return { status: res.status, body: await res.json().catch(() => null) };
 }
 
+async function postJson(path, payload) {
+  const res = await fetch(`${BASE}${path}`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify(payload),
+  });
+  return { status: res.status, body: await res.json().catch(() => null) };
+}
+
 async function waitForHealth() {
   for (let i = 0; i < 60; i += 1) {
     try {
@@ -105,9 +114,116 @@ try {
   check('采集到当前分支', items[0]?.status?.currentBranch === 'main', items[0]?.status?.currentBranch ?? '');
   check('读取到该仓库的本地路径', typeof items[0]?.absPath === 'string' && items[0].absPath !== '');
 
+  // ---- Git 弹窗：提交列表与提交文件下钻 ----
+  const localId = items[0]?.localId;
+  const commits = await getJson(`/api/repos/${encodeURIComponent(localId ?? '')}/commits?ref=main&skip=0&limit=30`);
+  const commitList = commits.body?.data?.commits ?? [];
+  check('读取到提交记录', commitList.length >= 1, `${commitList.length} 条`);
+  const firstHash = commitList[0]?.hash;
+  check(
+    '提交带 hash（下钻与复制的句柄）',
+    typeof firstHash === 'string' && /^[0-9a-f]{4,40}$/i.test(firstHash),
+    firstHash ?? '缺少 hash',
+  );
+
+  if (typeof firstHash === 'string' && firstHash !== '') {
+    const files = await getJson(`/api/repos/${encodeURIComponent(localId)}/commits/${firstHash}/files`);
+    const fileList = files.body?.data?.files ?? [];
+    check(
+      '初始提交也能列出文件（--root 生效）',
+      fileList.some((item) => item.file === 'README.md'),
+      fileList.map((item) => `${item.status} ${item.file}`).join(', ') || '空列表',
+    );
+  }
+
+  const badHash = await getJson(`/api/repos/${encodeURIComponent(localId)}/commits/-x/files`);
+  check('非法提交编号被拒（挡住选项注入）', badHash.status === 400, `http ${badHash.status}`);
+
+  // ---- 分支列表：relPath 由服务端算好 ----
+  const branches = await getJson(`/api/repos/${encodeURIComponent(localId)}/branches`);
+  const relPath = branches.body?.data?.relPath ?? '';
+  check(
+    'branches 带回 relPath',
+    typeof relPath === 'string' && relPath !== '',
+    relPath || '空值',
+  );
+  check(
+    'relPath 形如 ~/... 或原样绝对路径（不在家目录下时）',
+    relPath.startsWith('~') || relPath.startsWith('/'),
+    relPath,
+  );
+
+  // ---- 本地分支删除：-D 强制删（未合并也要删得掉） ----
+  const repoDir = items[0]?.absPath;
+  if (typeof repoDir === 'string' && repoDir !== '') {
+    const git = (...args) => execFileSync('git', args, { cwd: repoDir, encoding: 'utf-8', stdio: 'pipe' });
+    git('checkout', '-q', '-b', 'smoke-unmerged');
+    git('-c', 'user.name=smoke', '-c', 'user.email=smoke@example.com', 'commit', '-q', '--allow-empty', '-m', 'unmerged');
+    git('checkout', '-q', 'main');
+
+    const deleted = await postJson(`/api/repos/${encodeURIComponent(localId)}/branches/delete`, {
+      branches: ['smoke-unmerged'],
+    });
+    check(
+      '未合并分支也能删掉（-D 而非 -d）',
+      deleted.status === 200 && (deleted.body?.data?.deleted ?? []).includes('smoke-unmerged'),
+      JSON.stringify(deleted.body?.data ?? deleted.body),
+    );
+    const stillThere = git('branch', '--list', 'smoke-unmerged').trim();
+    check('删除后分支确实不在本地了', stillThere === '', stillThere || '已删除');
+
+    // ---- upstream 字段 + 同步删除 ----
+    // 造一个 bare remote 并接上，才能真的走到 ls-remote / push --delete
+    const remoteDir = join(scanRoot, 'smoke-remote.git');
+    execFileSync('git', ['init', '-q', '--bare', '-b', 'main', remoteDir], { stdio: 'pipe' });
+    git('remote', 'add', 'origin', remoteDir);
+    git('push', '-q', 'origin', 'main');
+
+    // 分支 A：有远端同名分支，同步删除应把两边都删掉
+    git('checkout', '-q', '-b', 'sync-both');
+    git('-c', 'user.name=smoke', '-c', 'user.email=smoke@example.com', 'commit', '-q', '--allow-empty', '-m', 'sync both');
+    git('push', '-q', '-u', 'origin', 'sync-both');
+    // 分支 B：远端不存在（只建本地，不设 upstream），同步删除应跳过远端、只删本地
+    git('checkout', '-q', '-b', 'sync-local-only', 'main');
+    git('-c', 'user.name=smoke', '-c', 'user.email=smoke@example.com', 'commit', '-q', '--allow-empty', '-m', 'local only');
+    git('checkout', '-q', 'main');
+
+    const withUpstream = await getJson(`/api/repos/${encodeURIComponent(localId)}/branches`);
+    const localRefs = withUpstream.body?.data?.local ?? [];
+    const syncBoth = localRefs.find((b) => b.name === 'sync-both');
+    check(
+      '本地分支带回 upstream',
+      syncBoth?.upstream === 'origin/sync-both',
+      syncBoth?.upstream ?? '缺少 upstream',
+    );
+
+    const synced = await postJson(`/api/repos/${encodeURIComponent(localId)}/branches/delete-sync`, {
+      branches: ['sync-both', 'sync-local-only'],
+    });
+    const syncData = synced.body?.data ?? {};
+    check(
+      '同步删除：两个分支都删掉了',
+      JSON.stringify(syncData.deleted ?? []) === JSON.stringify(['sync-both', 'sync-local-only']),
+      JSON.stringify(syncData.deleted),
+    );
+    check(
+      '同步删除：无远端的那个被标为 skipped',
+      syncData.remoteSkipped?.['sync-local-only'] === 'skipped',
+      JSON.stringify(syncData.remoteSkipped),
+    );
+    const remoteStillHas = execFileSync(
+      'git',
+      ['--git-dir', remoteDir, 'branch', '--list', 'sync-both'],
+      { encoding: 'utf-8', stdio: 'pipe' },
+    ).trim();
+    check('同步删除：远端同名分支确实没了', remoteStillHas === '', remoteStillHas || '已删除');
+
+    // 清理 remote 配置，避免影响后续断言
+    git('remote', 'remove', 'origin');
+  }
+
   const notFound = await getJson('/api/definitely-not-here');
   check('/api 未匹配路径返回 JSON 404', notFound.status === 404 && notFound.body?.code === 404);
-
   const root = await fetch(`${BASE}/`);
   check('根路径可达（有 web/dist 时即前端页面）', root.status < 500, `http ${root.status}`);
 } catch (err) {

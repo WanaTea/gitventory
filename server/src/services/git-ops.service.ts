@@ -3,11 +3,13 @@ import { join } from 'node:path';
 import * as git from '../git/git.service.ts';
 import {
   isBenignLogError,
+  isSafeCommitHash,
   isSafeRef,
   isSafeRepoRelativePath,
   parseAheadBehind,
   parseBranchList,
   parseCommitPage,
+  parseNameStatusZ,
   parsePorcelainZ,
   parseRemoteBranchList,
   remoteLocalName,
@@ -18,12 +20,14 @@ import {
   GIT_COMMIT_PAGE_SIZE,
   type GitBatchData,
   type GitBranchesData,
+  type GitCommitFilesData,
   type GitCommitsData,
   type GitOpData,
   type GitStatusData,
 } from '../shared/git.ts';
 import { pickGitError } from '../utils/exec-git.ts';
 import { GitOpError } from '../utils/git-op-error.ts';
+import { abbreviateHome } from '../utils/path.ts';
 import { parseRemotes } from './inspect.service.ts';
 
 /**
@@ -48,6 +52,7 @@ export async function readBranches(absPath: string): Promise<GitBranchesData> {
   return {
     current: currentRes.ok ? currentRes.stdout.trim() : '',
     remoteUrl: pickRemoteUrl(remotesRes),
+    relPath: abbreviateHome(absPath),
     local: parseBranchList(localRes.stdout),
     remote: parseRemoteBranchList(remoteRes.stdout),
   };
@@ -129,6 +134,24 @@ export async function readCommits(
   return { ref, skip: safeSkip, commits: page.commits, hasMore: page.hasMore };
 }
 
+/**
+ * 单条提交变更了哪些文件（前端展开提交行时调用）。
+ *
+ * 提交历史不可变，同 hash 在任何分支下结果都一样 —— 前端据此按 hash 缓存，跨分支共用。
+ * hash 只允许十六进制，既挡住选项注入，也避免这个接口被当成「任意 ref 下钻」使用。
+ */
+export async function readCommitFiles(absPath: string, hash: string): Promise<GitCommitFilesData> {
+  if (!isSafeCommitHash(hash)) throw new GitOpError(400, `提交编号非法：${hash}`);
+  const result = await git.gitCommitFiles(absPath, hash);
+  if (!result.ok) {
+    if (isBenignLogError(`${result.stderr}\n${result.stdout}`)) {
+      return { hash, files: [] };
+    }
+    throw new GitOpError(409, pickGitError(result, '读取提交文件失败'));
+  }
+  return { hash, files: parseNameStatusZ(result.stdout) };
+}
+
 // ---- 写操作 ----
 
 /** 切换到本地分支 */
@@ -182,7 +205,7 @@ export async function restoreFiles(absPath: string, files: readonly string[]): P
   return { restored: files.length };
 }
 
-/** 批量删除本地分支：串行执行，逐条汇总（-d 只删已合并分支，不做 -D 强删） */
+/** 批量删除本地分支：串行执行，逐条汇总（-D 强制删，不做已合并检查） */
 export async function deleteBranches(absPath: string, branches: readonly string[]): Promise<GitBatchData> {
   const list = normalizeRefList(branches, '没有选择要删除的分支');
   const results = await runSequential(list, async (branch) => {
@@ -216,6 +239,97 @@ export async function deleteRemoteBranches(
   return summarizeBatch(results);
 }
 
+/**
+ * 同步删除：先删远端同名分支，再删本地。
+ *
+ * 语义按产品意图，不按 git 的能力边界：
+ * 1. 判定对象是「**远端**有没有同名分支」，不是「本地是否已合并」—— 本地一律 -D 强制删；
+ * 2. 远端不存在（含已被他人删除）：跳过远端，直接删本地，标记 remoteSkipped，不算失败；
+ * 3. 远端删除成功但本地失败：如实上报中间态（remoteDeleted: true / localDeleted: false）；
+ * 4. **远端删除失败：不继续删本地** —— 否则会出现「本地没了、远端还在」的更难处理状态。
+ *
+ * 追踪远端来自 `%(upstream:short)`，必须在删除前一次性取好：
+ * 本地分支一删，它的追踪配置也随之消失。
+ */
+export async function deleteBranchesSync(
+  absPath: string,
+  branches: readonly string[],
+): Promise<GitBatchData> {
+  const list = normalizeRefList(branches, '没有选择要删除的分支');
+
+  // 先取 upstream 映射：删除过程中分支会消失，之后再取就取不到了
+  const refsRes = await git.gitLocalBranches(absPath);
+  if (!refsRes.ok) throw new GitOpError(409, pickGitError(refsRes, '读取本地分支失败'));
+  const upstreamOf = new Map(parseBranchList(refsRes.stdout).map((b) => [b.name, b.upstream]));
+
+  const results = await runSequential<string, BatchItemResult>(list, async (branch) => {
+    const upstream = upstreamOf.get(branch) ?? '';
+    // 无追踪远端（纯本地分支）：只删本地，远端跳过
+    if (upstream === '') {
+      return deleteLocalOnly(absPath, branch, 'skipped');
+    }
+
+    const { remote, name } = splitRemoteRef(upstream);
+
+    // 第 1 步：远端到底有没有这个分支
+    const lsRes = await git.gitLsRemoteHeads(absPath, remote, name);
+    if (!lsRes.ok) {
+      // 远端状态未知（网络 / 权限）：此时删本地会失去最后的追踪依据，整体放弃
+      return {
+        name: branch,
+        ok: false,
+        error: `判定远端分支失败，本地与远端均未删除：${pickGitError(lsRes, 'ls-remote 失败')}`,
+      };
+    }
+    if (lsRes.stdout.trim() === '') {
+      // 远端本来就没有：跳过远端删除，直接删本地
+      return deleteLocalOnly(absPath, branch, 'missing');
+    }
+
+    // 第 2 步：远端存在 → 先删远端
+    const delRes = await git.gitDeleteRemoteBranch(absPath, remote, name);
+    if (!delRes.ok) {
+      const detail = pickGitError(delRes, '远端删除失败');
+      // 判定与执行之间被他人抢先删掉：目标状态已达成，继续删本地
+      if (/remote ref does not exist/i.test(detail)) {
+        return deleteLocalOnly(absPath, branch, 'missing');
+      }
+      return {
+        name: branch,
+        ok: false,
+        error: `远端删除失败，本地未删除：${detail}`,
+      };
+    }
+    await git.gitDeleteRemoteTrackingRef(absPath, upstream);
+
+    // 第 3 步：远端已删 → 删本地
+    const localRes = await git.gitDeleteBranch(absPath, branch);
+    if (!localRes.ok) {
+      return {
+        name: branch,
+        ok: false,
+        error: `远端已删除，本地删除失败：${pickGitError(localRes, '本地删除失败')}`,
+      };
+    }
+    return { name: branch, ok: true };
+  });
+
+  return summarizeBatch(results);
+}
+
+/** 只删本地（远端不存在或无追踪），跳过不等于失败 */
+async function deleteLocalOnly(
+  absPath: string,
+  branch: string,
+  reason: 'missing' | 'skipped',
+): Promise<BatchItemResult> {
+  const res = await git.gitDeleteBranch(absPath, branch);
+  if (!res.ok) {
+    return { name: branch, ok: false, error: `本地删除失败：${pickGitError(res, '删除失败')}` };
+  }
+  return { name: branch, ok: true, remoteSkipped: reason };
+}
+
 // ---- 内部工具 ----
 
 function assertRef(value: string): void {
@@ -245,17 +359,30 @@ async function runSequential<T, R>(items: readonly T[], worker: (item: T) => Pro
   return results;
 }
 
-type BatchItemResult = { name: string; ok: true } | { name: string; ok: false; error: string };
+/** 批量单项结果；remoteSkipped 仅同步删除会带，表示「远端本就没有/没追踪，只删了本地」 */
+type BatchItemResult =
+  | { name: string; ok: true; remoteSkipped?: 'missing' | 'skipped' }
+  | { name: string; ok: false; error: string };
 
 /** 部分成功不整体失败：deleted / failed 同时返回，由前端决定提示语气 */
 function summarizeBatch(results: readonly BatchItemResult[]): GitBatchData {
   const deleted: string[] = [];
   const failed: { name: string; error: string }[] = [];
+  // 只给「远端被跳过」的分支留一条说明：这些分支成功了，但用户可能好奇远端为什么没动
+  const remoteSkipped: Record<string, 'missing' | 'skipped'> = {};
   for (const item of results) {
-    if (item.ok) deleted.push(item.name);
-    else failed.push({ name: item.name, error: item.error });
+    if (item.ok) {
+      deleted.push(item.name);
+      if (item.remoteSkipped !== undefined) {
+        remoteSkipped[item.name] = item.remoteSkipped;
+      }
+    } else {
+      failed.push({ name: item.name, error: item.error });
+    }
   }
-  return { deleted, failed, total: results.length };
+  const data: GitBatchData = { deleted, failed, total: results.length };
+  if (Object.keys(remoteSkipped).length > 0) data.remoteSkipped = remoteSkipped;
+  return data;
 }
 
 /** 文件 mtime：stat 失败（文件已被删/权限不足）不影响状态展示，置 null */

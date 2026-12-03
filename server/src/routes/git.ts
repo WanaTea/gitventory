@@ -38,6 +38,17 @@ gitRouter.get('/commits', async (req, res) => {
   );
 });
 
+/**
+ * 单条提交的文件变更。
+ *
+ * 用路径段而不是 `?hash=` 查询参数：提交 hash 在语义上是这条记录的主键，
+ * 路径形态也让前端可以直接按 hash 缓存响应。hash 的合法性由业务层校验（只允许十六进制）。
+ */
+gitRouter.get('/commits/:hash/files', async (req, res) => {
+  const hash = req.params.hash;
+  respond(res, await ops.readCommitFiles(await repoPath(req), typeof hash === 'string' ? hash : ''));
+});
+
 // ---- 写操作 ----
 
 /** fetch 只更新远程引用，不改工作区，但会改变 ahead/behind → 一并失效缓存 */
@@ -95,6 +106,18 @@ gitRouter.post('/remote-branches/delete', async (req, res) => {
     await write(req, (path, body) =>
       ops.deleteRemoteBranches(path, stringArray(body, 'remoteRefs')),
     ),
+  );
+});
+
+/**
+ * 同步删除：远端同名分支 + 本地分支一起删。
+ *
+ * 走网络（ls-remote / push --delete），所以与 fetch/pull/push 同级 —— 前端那边也要放宽超时。
+ */
+gitRouter.post('/branches/delete-sync', async (req, res) => {
+  respond(
+    res,
+    await write(req, (path, body) => ops.deleteBranchesSync(path, stringArray(body, 'branches'))),
   );
 });
 
