@@ -58,6 +58,7 @@
 | 文件管理 | Finder | 命令 `open` / `open -R` | 高 |
 | 国内工具 | Trae | `/Applications/Trae.app` | 高 |
 | 国内工具 | CodeBuddy CN | `/Applications/CodeBuddy CN.app` | 高 |
+| 编辑器 | Winc | `/Applications/winc.app`（bundle id `com.deeix.winc`，命令行 `winc <目录>`） | 高（已实测） |
 
 **macOS 的坑**：GUI 应用**不一定有 CLI**。`code` / `subl` 需要用户装过「Shell Command」才有；
 所以本项目的 macOS 默认走 **bundle id + `open`**（见 `open-targets.service.ts` 注释），

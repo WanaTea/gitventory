@@ -4,6 +4,7 @@ import vscodeIcon from '../assets/icons/vscode.svg'
 import codebuddyIcon from '../assets/icons/codebuddy.png'
 import traeIcon from '../assets/icons/trae.png'
 import warpIcon from '../assets/icons/warp.png'
+import wincIcon from '../assets/icons/winc.png'
 
 /**
  * 打开目标 → 图标。
@@ -18,6 +19,7 @@ const ICONS: Readonly<Record<string, string>> = {
   codebuddy: codebuddyIcon,
   trae: traeIcon,
   warp: warpIcon,
+  winc: wincIcon,
 }
 
 export function iconOf(id: string): string {
